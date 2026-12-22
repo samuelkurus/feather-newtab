@@ -1,0 +1,1193 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="color-scheme" content="dark">
+  <title>New Tab</title>
+
+  <!-- Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- Phosphor Icons -->
+  <script src="https://unpkg.com/@phosphor-icons/web"></script>
+  <!-- Inter & Plus Jakarta Sans Font -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@300;400;500;600;700;800&display=swap" rel="stylesheet">
+
+  <style>
+    :root {
+      color-scheme: dark;
+    }
+    * {
+      font-family: 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, sans-serif;
+      user-select: none;
+      -webkit-tap-highlight-color: transparent;
+    }
+    input {
+      user-select: text;
+    }
+    /* Jemný hĺbkový gradient pozadia inšpirovaný tvojou predlohou */
+    body {
+      background: radial-gradient(circle at 50% 20%, #171836 0%, #0d0f22 65%, #080914 100%);
+      color: #f1f5f9;
+      min-height: 100vh;
+      overflow-x: hidden;
+      transition: background 0.3s ease;
+    }
+    /* Efekt pre hodiny – výraznejší tieň pre čitateľnosť aj na svetlom pozadí */
+    .clock-glow {
+      text-shadow: 0 4px 24px rgba(0, 0, 0, 0.65), 0 10px 35px rgba(0, 0, 0, 0.55), 0 0 40px rgba(255, 255, 255, 0.08);
+      letter-spacing: -0.04em;
+    }
+    .date-shadow {
+      text-shadow: 0 2px 12px rgba(0, 0, 0, 0.75);
+    }
+    /* Sklený efekt (Glassmorphism) s tmavším podkladom pre kontrast na svetlých obrázkoch */
+    .glass-card {
+      background: rgba(13, 15, 34, 0.52);
+      backdrop-filter: blur(16px);
+      -webkit-backdrop-filter: blur(16px);
+      border: 1px solid rgba(255, 255, 255, 0.14);
+    }
+    .glass-card:hover {
+      background: rgba(13, 15, 34, 0.68);
+      border-color: rgba(255, 255, 255, 0.24);
+    }
+    .glass-input {
+      background: rgba(13, 15, 34, 0.55);
+      backdrop-filter: blur(16px);
+      -webkit-backdrop-filter: blur(16px);
+      border: 1px solid rgba(255, 255, 255, 0.16);
+    }
+    .glass-input:focus {
+      background: rgba(13, 15, 34, 0.75);
+      border-color: rgba(147, 197, 253, 0.5);
+      outline: none;
+      box-shadow: 0 0 25px rgba(99, 102, 241, 0.25);
+    }
+    /* Vlastný scrollbar pre dialóg */
+    ::-webkit-scrollbar {
+      width: 6px;
+    }
+    ::-webkit-scrollbar-thumb {
+      background: rgba(255, 255, 255, 0.15);
+      border-radius: 9999px;
+    }
+    /* Editor Mode styles */
+    body.edit-mode .editable-item {
+      outline: 2px dashed rgba(129, 140, 248, 0.75);
+      outline-offset: 6px;
+      border-radius: 14px;
+      cursor: move;
+      touch-action: none;
+    }
+    body.edit-mode .editable-item:hover {
+      outline-color: rgba(165, 180, 252, 1);
+    }
+    body.edit-mode .editable-item > *:not(.edit-ui-control) {
+      pointer-events: none;
+    }
+    .edit-resize-handle {
+      display: none;
+      position: absolute;
+      right: -12px;
+      bottom: -12px;
+      width: 22px;
+      height: 22px;
+      border-radius: 9999px;
+      background: #6366f1;
+      border: 2px solid #ffffff;
+      box-shadow: 0 2px 8px rgba(0, 0, 0, 0.45);
+      cursor: nwse-resize;
+      z-index: 40;
+      align-items: center;
+      justify-content: center;
+      color: white;
+      font-size: 11px;
+      touch-action: none;
+    }
+    body.edit-mode .editable-item .edit-resize-handle {
+      display: flex;
+    }
+    .edit-orient-btn {
+      display: none;
+      position: absolute;
+      top: -14px;
+      left: -10px;
+      z-index: 40;
+      background: #4f46e5;
+      color: #ffffff;
+      border: 1.5px solid rgba(255, 255, 255, 0.7);
+      border-radius: 9999px;
+      padding: 2px 9px;
+      font-size: 10px;
+      font-weight: 600;
+      box-shadow: 0 2px 10px rgba(0, 0, 0, 0.4);
+      cursor: pointer;
+      align-items: center;
+      gap: 4px;
+      white-space: nowrap;
+    }
+    .edit-orient-btn:hover {
+      background: #6366f1;
+    }
+    body.edit-mode #shortcuts-grid .edit-orient-btn,
+    body.edit-mode #date-display .edit-orient-btn {
+      display: inline-flex;
+    }
+    .snap-guide {
+      display: none;
+      position: fixed;
+      z-index: 35;
+      pointer-events: none;
+    }
+    .snap-guide.active {
+      display: block;
+    }
+    #snap-guide-x {
+      top: 0;
+      bottom: 0;
+      left: 50%;
+      width: 1px;
+      border-left: 1px dashed rgba(129, 140, 248, 0.85);
+      box-shadow: 0 0 8px rgba(129, 140, 248, 0.65);
+    }
+    #snap-guide-y {
+      left: 0;
+      right: 0;
+      top: 50%;
+      height: 1px;
+      border-top: 1px dashed rgba(129, 140, 248, 0.85);
+      box-shadow: 0 0 8px rgba(129, 140, 248, 0.65);
+    }
+  </style>
+</head>
+<body class="relative flex flex-col justify-between p-4 sm:p-7 selection:bg-indigo-500 selection:text-white">
+
+  <!-- HORNÁ LIŠTA: Widget Počasia -->
+  <header class="w-full flex justify-end items-start z-10">
+    <div id="weather-card" data-edit-id="weather" onclick="handleWeatherClick()" class="editable-item glass-card cursor-pointer px-4 py-2.5 rounded-2xl flex items-center space-x-3 transition-all duration-300 hover:scale-105 active:scale-95 shadow-lg">
+      <div id="weather-icon-wrap" class="text-2xl text-amber-300 flex items-center justify-center">
+        <i class="ph ph-sun-dim"></i>
+      </div>
+      <div class="flex flex-col text-right">
+        <div class="flex items-center space-x-1.5 justify-end">
+          <span id="weather-temp" class="text-base font-semibold tracking-tight text-white">-- °C</span>
+        </div>
+        <span id="weather-city" class="text-[11px] font-medium text-slate-300 capitalize max-w-[120px] truncate">Bratislava</span>
+      </div>
+    </div>
+  </header>
+
+  <!-- STREDNÁ SEKCIA: Hodiny, Dátum, Vyhľadávanie a Rýchly prístup -->
+  <main class="w-full max-w-2xl mx-auto flex flex-col items-center justify-center text-center my-auto py-8 z-10">
+    
+    <!-- Digitálne hodiny (BEZ SEKÚND) -->
+    <div id="clock-display" data-edit-id="clock" class="editable-item relative clock-glow text-6xl sm:text-8xl md:text-9xl font-extrabold text-white tracking-tighter leading-none select-none transition-transform duration-200">
+      <span id="clock-text">00:00</span>
+    </div>
+
+    <!-- Aktuálny dátum -->
+    <div id="date-display" data-edit-id="date" class="editable-item relative date-shadow mt-3 sm:mt-4 text-xs sm:text-sm font-semibold tracking-wide text-slate-100/90 uppercase">
+      <span id="date-text">Loading date...</span>
+    </div>
+
+    <!-- Vyhľadávacie pole -->
+    <form id="search-form" data-edit-id="search" class="editable-item w-full max-w-lg mt-8 relative group" action="https://www.google.com/search" method="GET">
+      <div class="relative flex items-center">
+        <div class="absolute left-4 text-slate-300 pointer-events-none text-lg group-focus-within:text-indigo-400 transition-colors">
+          <i class="ph ph-magnifying-glass"></i>
+        </div>
+        <input 
+          id="search-query"
+          name="q" 
+          type="text" 
+          autocomplete="off"
+          spellcheck="false"
+          placeholder="Search the web..." 
+          class="w-full glass-input text-sm sm:text-base text-slate-100 placeholder:text-slate-300/75 rounded-full py-3.5 pl-12 pr-12 transition-all duration-300 shadow-lg"
+        />
+        <button type="submit" class="absolute right-3.5 text-slate-300 hover:text-white p-1 rounded-full transition-colors" title="Search">
+          <i class="ph ph-arrow-right font-bold"></i>
+        </button>
+      </div>
+    </form>
+
+    <!-- Rýchly prístup (Dlaždice skratiek pod search barom) -->
+    <div id="shortcuts-grid" data-edit-id="shortcuts" class="editable-item w-full max-w-xl mt-7 flex flex-wrap items-center justify-center gap-3 sm:gap-4 z-10">
+      <!-- Generuje sa dynamicky cez JS -->
+    </div>
+  </main>
+
+  <!-- SPODNÁ LIŠTA: AI tlačidlo (vľavo) a Nastavenia (vpravo) -->
+  <footer class="w-full flex justify-between items-center z-10 mt-auto pt-4">
+    <!-- AI Tlačidlo vľavo dole (iba SVG hviezdy) -->
+    <a 
+      id="ai-button" 
+      data-edit-id="ai"
+      href="https://gemini.google.com" 
+      target="_self"
+      class="editable-item glass-card w-11 h-11 rounded-full flex items-center justify-center text-indigo-300 hover:text-white transition-all duration-300 hover:scale-105 active:scale-95 shadow-lg group"
+      title="Open AI assistant"
+    >
+      <svg class="w-5 h-5" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+        <path d="M10 2L12.1 7.9L18 10L12.1 12.1L10 18L7.9 12.1L2 10L7.9 7.9L10 2Z" />
+        <path d="M18.5 14L19.6 17.4L23 18.5L19.6 19.6L18.5 23L17.4 19.6L14 18.5L17.4 17.4L18.5 14Z" />
+      </svg>
+    </a>
+
+    <!-- Nastavenia vpravo dole -->
+    <button 
+      id="open-settings-btn"
+      onclick="openSettingsModal()" 
+      class="glass-card w-11 h-11 rounded-full flex items-center justify-center text-slate-300 hover:text-white transition-all duration-300 hover:rotate-45 hover:scale-105 active:scale-95 shadow-lg ml-auto"
+      title="Settings"
+    >
+      <i class="ph ph-gear text-xl"></i>
+    </button>
+  </footer>
+
+  <!-- EDITOR MODE: Vodiace čiary pre snap na stred, horný banner a pravé dolné ovládanie (Reset + X) -->
+  <div id="snap-guide-x" class="snap-guide"></div>
+  <div id="snap-guide-y" class="snap-guide"></div>
+  <div id="editor-banner" class="hidden fixed top-4 left-1/2 -translate-x-1/2 z-50 glass-card px-4 py-2 rounded-full text-xs font-semibold text-indigo-200 flex items-center space-x-2 shadow-xl pointer-events-none">
+    <i class="ph ph-arrows-out-cardinal text-indigo-400 text-sm"></i>
+    <span>Editor Mode — Drag to move, corner to resize</span>
+  </div>
+
+  <div id="editor-controls" class="hidden fixed bottom-4 right-4 sm:bottom-7 sm:right-7 z-50 flex items-center space-x-2.5">
+    <button
+      id="btn-reset-layout"
+      onclick="resetLayout()"
+      class="glass-card h-11 px-4 rounded-full flex items-center space-x-1.5 text-rose-300 hover:text-white hover:bg-rose-600/60 transition-all duration-200 shadow-lg text-xs font-semibold active:scale-95"
+      title="Reset layout to default"
+    >
+      <i class="ph ph-arrow-counter-clockwise text-base"></i>
+      <span>Reset</span>
+    </button>
+    <button
+      id="btn-exit-editor"
+      onclick="exitEditorMode()"
+      class="glass-card w-11 h-11 rounded-full flex items-center justify-center text-slate-200 hover:text-white hover:bg-indigo-600/70 transition-all duration-200 shadow-lg active:scale-95"
+      title="Exit Editor Mode"
+    >
+      <i class="ph ph-x text-xl font-bold"></i>
+    </button>
+  </div>
+
+  <!-- MODÁLNE OKNO NASTAVENÍ -->
+  <div id="settings-modal" class="fixed inset-0 z-50 flex items-center justify-center bg-black/65 backdrop-blur-md opacity-0 pointer-events-none transition-opacity duration-300 p-4">
+    <div id="settings-content" class="w-full max-w-md bg-[#131528] border border-white/10 rounded-3xl p-6 shadow-2xl transform scale-95 transition-transform duration-300 max-h-[90vh] overflow-y-auto">
+      
+      <!-- Modal Header -->
+      <div class="flex justify-between items-center pb-4 border-b border-white/10">
+        <div class="flex items-center space-x-2.5">
+          <i class="ph ph-sliders text-indigo-400 text-xl"></i>
+          <h2 class="text-lg font-bold text-white" id="modal-title-text">Settings</h2>
+        </div>
+        <button onclick="closeSettingsModal()" class="w-8 h-8 rounded-full flex items-center justify-center text-slate-400 hover:text-white hover:bg-white/10 transition-colors">
+          <i class="ph ph-x font-bold"></i>
+        </button>
+      </div>
+
+      <div class="mt-5 space-y-6">
+        
+        <!-- SECTION: General (Language, Search Engine, Background) -->
+        <div class="space-y-3 pb-4 border-b border-white/10">
+          <label class="text-xs font-semibold text-slate-300 flex items-center space-x-1.5">
+            <i class="ph ph-palette text-pink-400"></i>
+            <span id="lbl-gen-settings">General (Lang, Search, BG)</span>
+          </label>
+          <div class="space-y-2">
+            
+            <div class="flex items-center justify-between">
+              <span class="text-[11px] text-slate-400" id="lbl-lang">Language</span>
+              <select id="select-lang" class="glass-input text-xs text-slate-100 rounded-lg px-2 py-1.5 outline-none cursor-pointer">
+                <option value="en">English</option>
+              </select>
+            </div>
+            
+            <div class="flex items-center justify-between">
+              <span class="text-[11px] text-slate-400" id="lbl-se">Search Engine</span>
+              <select id="select-se" class="glass-input text-xs text-slate-100 rounded-lg px-2 py-1.5 outline-none cursor-pointer">
+                <option value="google">Google</option>
+                <option value="bing">Bing</option>
+                <option value="brave">Brave Search</option>
+                <option value="duckduckgo">DuckDuckGo</option>
+              </select>
+            </div>
+
+            <div class="flex items-center justify-between">
+              <span class="text-[11px] text-slate-400" id="lbl-bg">Background</span>
+              <select id="select-bg" class="glass-input text-xs text-slate-100 rounded-lg px-2 py-1.5 outline-none cursor-pointer">
+                <option value="default" id="opt-bg-def">Default</option>
+                <option value="file" id="opt-bg-file">Custom Image from PC</option>
+                <option value="unsplash" id="opt-bg-unsp">Unsplash / Random</option>
+              </select>
+            </div>
+            
+            <input type="file" id="input-bg-file" accept="image/*" class="hidden text-xs text-slate-400 w-full mt-2 file:mr-2 file:py-1 file:px-2 file:rounded-lg file:border-0 file:text-[11px] file:font-semibold file:bg-white/10 file:text-white hover:file:bg-white/20"/>
+            <button id="btn-reset-bg" class="hidden w-full bg-rose-600/80 hover:bg-rose-500 text-white text-[11px] font-semibold px-3 py-1.5 rounded-lg transition-all mt-1">
+              Clear custom background
+            </button>
+            
+          </div>
+          <button onclick="saveGeneralSettings()" class="w-full bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-semibold px-4 py-2.5 rounded-xl transition-all shadow-md active:scale-95 shrink-0 mt-2" id="btn-save-general">
+            Save General
+          </button>
+        </div>
+
+        <!-- Section: Weather Location -->
+        <div id="weather-section" class="space-y-2">
+          <label class="text-xs font-semibold text-slate-300 flex items-center space-x-1.5">
+            <i class="ph ph-map-pin text-indigo-400"></i>
+            <span id="lbl-weather-text">City for weather</span>
+          </label>
+          <div class="flex space-x-2">
+            <input 
+              id="input-city" 
+              type="text" 
+              placeholder="e.g. Bratislava..." 
+              class="w-full glass-input text-xs sm:text-sm text-slate-100 placeholder:text-slate-500 rounded-xl px-3.5 py-2.5"
+            />
+            <button 
+              id="btn-save-weather"
+              onclick="saveCitySetting()" 
+              class="bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-semibold px-4 py-2.5 rounded-xl transition-all shadow-md active:scale-95 shrink-0"
+            >
+              Save
+            </button>
+          </div>
+          <p id="weather-status-msg" class="text-[11px] text-slate-400"></p>
+        </div>
+
+        <!-- Section: AI Button URL -->
+        <div class="space-y-2">
+          <label class="text-xs font-semibold text-slate-300 flex items-center space-x-1.5">
+            <i class="ph ph-sparkle text-purple-400"></i>
+            <span id="lbl-ai-text">AI button URL</span>
+          </label>
+          <div class="flex space-x-2">
+            <input 
+              id="input-ai-url" 
+              type="url" 
+              placeholder="https://gemini.google.com" 
+              class="w-full glass-input text-xs sm:text-sm text-slate-100 placeholder:text-slate-500 rounded-xl px-3.5 py-2.5"
+            />
+            <button 
+              id="btn-save-ai"
+              onclick="saveAiSetting()" 
+              class="bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-semibold px-4 py-2.5 rounded-xl transition-all shadow-md active:scale-95 shrink-0"
+            >
+              Save
+            </button>
+          </div>
+        </div>
+
+        <!-- Section: Quick Access (Shortcuts) -->
+        <div class="space-y-3 pt-2 border-t border-white/10">
+          <div class="flex justify-between items-center">
+            <label class="text-xs font-semibold text-slate-300 flex items-center space-x-1.5">
+              <i class="ph ph-bookmark-simple text-amber-400"></i>
+              <span id="lbl-sc-text">Quick Access (Shortcuts)</span>
+            </label>
+            <span class="text-[11px] text-slate-400" id="shortcut-count">0/8</span>
+          </div>
+
+          <!-- Add shortcut form -->
+          <div class="bg-white/5 p-3 rounded-2xl border border-white/5 space-y-2">
+            <input 
+              id="input-sc-title" 
+              type="text" 
+              placeholder="Title (e.g. YouTube)" 
+              class="w-full glass-input text-xs text-slate-100 placeholder:text-slate-500 rounded-lg px-3 py-2"
+            />
+            <div class="flex space-x-2">
+              <input 
+                id="input-sc-url" 
+                type="url" 
+                placeholder="https://youtube.com" 
+                class="w-full glass-input text-xs text-slate-100 placeholder:text-slate-500 rounded-lg px-3 py-2"
+              />
+              <button 
+                id="btn-add-sc"
+                onclick="addShortcut()" 
+                class="bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-semibold px-3 py-2 rounded-lg transition-all active:scale-95 shrink-0"
+              >
+                + Add
+              </button>
+            </div>
+          </div>
+
+          <!-- Existing shortcuts list -->
+          <div id="shortcuts-manage-list" class="space-y-2 max-h-48 overflow-y-auto pr-1">
+            <!-- Dynamically generated list -->
+          </div>
+        </div>
+
+      </div>
+
+      <div class="mt-6 pt-4 border-t border-white/10 space-y-2.5">
+        <button 
+          id="btn-enter-editor"
+          onclick="enterEditorMode()" 
+          class="w-full glass-card hover:bg-indigo-600/30 border border-indigo-400/30 text-indigo-200 hover:text-white text-xs font-semibold px-4 py-2.5 rounded-xl transition-all flex items-center justify-center space-x-2 active:scale-95"
+        >
+          <i class="ph ph-arrows-out-cardinal text-base text-indigo-400"></i>
+          <span>Editor Mode (Move & Resize)</span>
+        </button>
+        <button id="btn-done" onclick="closeSettingsModal()" class="w-full bg-white/10 hover:bg-white/15 text-white text-xs font-semibold py-2.5 rounded-xl transition-colors">
+          Done
+        </button>
+      </div>
+
+    </div>
+  </div>
+
+  <script>
+    /* ========================================================
+       0. PREKLADY (JAZYK) A DOPLNKOVÉ NASTAVENIA
+       ======================================================== */
+    const dictionary = {
+      en: {
+        searchPlaceholder: "Search the web...",
+        modalTitle: "Settings",
+        lblGenSettings: "General (Lang, Search, BG)",
+        lblLang: "Language",
+        lblSe: "Search Engine",
+        lblBg: "Background",
+        bgDef: "Default",
+        bgFile: "Custom Image from PC",
+        bgUnsp: "Unsplash / Random",
+        btnResetBg: "Clear custom background",
+        btnSaveGen: "Save General",
+        lblWeather: "City for weather",
+        lblAi: "AI button URL",
+        lblShortcuts: "Quick Access (Shortcuts)",
+        btnSave: "Save",
+        btnAdd: "+ Add",
+        btnDone: "Done",
+        scTitleHolder: "Title (e.g. YouTube)",
+        noSc: "No shortcuts added",
+        statusCity: "Location saved!",
+        statusAi: "AI link saved!",
+        statusGen: "General settings saved!"
+      }
+    };
+
+    /* ========================================================
+       1. TIME & DATE (No seconds)
+       ======================================================== */
+    let isEditMode = false;
+    let layoutModified = false;
+    let layoutState = { items: {}, shortcutsVertical: false, dateVertical: false };
+    try {
+      const savedLayout = localStorage.getItem('tab_layout');
+      if (savedLayout) layoutState = JSON.parse(savedLayout);
+    } catch (e) {}
+
+    const clockTextEl = document.getElementById('clock-text');
+    const dateTextEl = document.getElementById('date-text');
+
+    function updateTime() {
+      const now = new Date();
+      const h = String(now.getHours()).padStart(2, '0');
+      const m = String(now.getMinutes()).padStart(2, '0');
+      clockTextEl.textContent = `${h}:${m}`;
+
+      if (layoutState.dateVertical) {
+        const weekday = now.toLocaleDateString('en-US', { weekday: 'long' });
+        const monthDay = now.toLocaleDateString('en-US', { month: 'long', day: 'numeric' });
+        const year = now.getFullYear();
+        dateTextEl.className = 'flex flex-col items-center leading-snug gap-0.5';
+        dateTextEl.innerHTML = `<span>${weekday}</span><span>${monthDay}</span><span>${year}</span>`;
+      } else {
+        dateTextEl.className = '';
+        const options = { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' };
+        dateTextEl.textContent = now.toLocaleDateString('en-US', options);
+      }
+    }
+
+    updateTime();
+    setInterval(updateTime, 1000);
+
+    /* ========================================================
+       2. ÚLOŽISKO A NASTAVENIA (localStorage)
+       ======================================================== */
+    const DEFAULT_CITY = 'Bratislava';
+    const DEFAULT_AI_URL = 'https://gemini.google.com';
+    const DEFAULT_SHORTCUTS = [
+      { id: '1', title: 'YouTube', url: 'https://youtube.com' },
+      { id: '2', title: 'Gmail', url: 'https://mail.google.com' },
+      { id: '3', title: 'Spotify', url: 'https://open.spotify.com' },
+      { id: '4', title: 'GitHub', url: 'https://github.com' }
+    ];
+
+    function getStorage(key, fallback) {
+      try {
+        const val = localStorage.getItem(key);
+        return val ? JSON.parse(val) : fallback;
+      } catch (e) {
+        return fallback;
+      }
+    }
+
+    function setStorage(key, value) {
+      try {
+        localStorage.setItem(key, JSON.stringify(value));
+      } catch (e) {
+        console.error('Error saving to localStorage:', e);
+      }
+    }
+
+    /* ========================================================
+       3. APLIKOVANIE VŠEOBECNÝCH NASTAVENÍ (Jazyk, SE, BG)
+       ======================================================== */
+    function applyLanguage() {
+      const lang = 'en';
+      const t = dictionary.en;
+      
+      document.documentElement.lang = lang;
+      document.title = 'New Tab';
+      document.getElementById('search-query').placeholder = t.searchPlaceholder;
+      document.getElementById('modal-title-text').textContent = t.modalTitle;
+      document.getElementById('lbl-gen-settings').textContent = t.lblGenSettings;
+      document.getElementById('lbl-lang').textContent = t.lblLang;
+      document.getElementById('lbl-se').textContent = t.lblSe;
+      document.getElementById('lbl-bg').textContent = t.lblBg;
+      document.getElementById('opt-bg-def').textContent = t.bgDef;
+      document.getElementById('opt-bg-file').textContent = t.bgFile;
+      document.getElementById('opt-bg-unsp').textContent = t.bgUnsp;
+      document.getElementById('btn-reset-bg').textContent = t.btnResetBg;
+      document.getElementById('btn-save-general').textContent = t.btnSaveGen;
+      document.getElementById('lbl-weather-text').textContent = t.lblWeather;
+      document.getElementById('lbl-ai-text').textContent = t.lblAi;
+      document.getElementById('lbl-sc-text').textContent = t.lblShortcuts;
+      document.getElementById('btn-save-weather').textContent = t.btnSave;
+      document.getElementById('btn-save-ai').textContent = t.btnSave;
+      document.getElementById('btn-add-sc').textContent = t.btnAdd;
+      document.getElementById('btn-done').textContent = t.btnDone;
+      document.getElementById('input-sc-title').placeholder = t.scTitleHolder;
+      
+      // Update re-renders
+      updateTime();
+      renderShortcuts();
+    }
+
+    function applySearchEngine() {
+      const se = getStorage('tab_se', 'google');
+      const form = document.getElementById('search-form');
+      const input = document.getElementById('search-query');
+      const engines = {
+        google: { url: 'https://www.google.com/search', param: 'q' },
+        bing: { url: 'https://www.bing.com/search', param: 'q' },
+        brave: { url: 'https://search.brave.com/search', param: 'q' },
+        duckduckgo: { url: 'https://duckduckgo.com/', param: 'q' }
+      };
+      form.action = engines[se].url;
+      input.name = engines[se].param;
+    }
+
+    function applyBackground() {
+      const bgType = getStorage('tab_bg_type', 'default');
+      const bgData = getStorage('tab_bg_data', '');
+      const resetBtn = document.getElementById('btn-reset-bg');
+      const darkOverlay = 'linear-gradient(rgba(8, 9, 20, 0.45), rgba(8, 9, 20, 0.58))';
+      
+      resetBtn.classList.add('hidden');
+      
+      if (bgType === 'file' && bgData) {
+        document.body.style.background = `${darkOverlay}, url(${bgData}) no-repeat center center fixed`;
+        document.body.style.backgroundSize = 'cover';
+        resetBtn.classList.remove('hidden');
+      } else if (bgType === 'unsplash') {
+        document.body.style.background = `${darkOverlay}, url('https://picsum.photos/1920/1080?random=${Math.random()}') no-repeat center center fixed`;
+        document.body.style.backgroundSize = 'cover';
+      } else {
+        document.body.style.background = 'radial-gradient(circle at 50% 20%, #171836 0%, #0d0f22 65%, #080914 100%)';
+      }
+    }
+
+    function saveGeneralSettings() {
+      const lang = 'en';
+      const se = document.getElementById('select-se').value;
+      const bgType = document.getElementById('select-bg').value;
+
+      setStorage('tab_lang', lang);
+      setStorage('tab_se', se);
+      setStorage('tab_bg_type', bgType);
+
+      // Ak nevyužívame obrázok, vymažeme ho kvôli úspore pamäte
+      if (bgType !== 'file') setStorage('tab_bg_data', '');
+
+      applyLanguage();
+      applySearchEngine();
+      applyBackground();
+      
+      showStatusMessage(dictionary.en.statusGen);
+    }
+
+    // Logic pre nahrávanie obrázka pozadia
+    document.getElementById('select-bg').addEventListener('change', (e) => {
+      const fileInput = document.getElementById('input-bg-file');
+      if (e.target.value === 'file') {
+        fileInput.classList.remove('hidden');
+      } else {
+        fileInput.classList.add('hidden');
+      }
+    });
+
+    document.getElementById('input-bg-file').addEventListener('change', function() {
+      const file = this.files[0];
+      if (file) {
+        const reader = new FileReader();
+        reader.onload = function(e) {
+          try {
+            setStorage('tab_bg_data', e.target.result);
+          } catch (err) {
+            alert('The image is too large! Please choose a smaller file.');
+          }
+        };
+        reader.readAsDataURL(file);
+      }
+    });
+
+    document.getElementById('btn-reset-bg').addEventListener('click', () => {
+      setStorage('tab_bg_data', '');
+      setStorage('tab_bg_type', 'default');
+      document.getElementById('select-bg').value = 'default';
+      document.getElementById('input-bg-file').classList.add('hidden');
+      applyBackground();
+    });
+
+    /* ========================================================
+       4. AI TLAČIDLO
+       ======================================================== */
+    function applyAiButton() {
+      const aiUrl = getStorage('tab_ai_url', DEFAULT_AI_URL);
+      const aiBtn = document.getElementById('ai-button');
+      aiBtn.href = aiUrl;
+    }
+
+    function saveAiSetting() {
+      const input = document.getElementById('input-ai-url');
+      let val = input.value.trim();
+      if (!val) val = DEFAULT_AI_URL;
+      if (!val.startsWith('http://') && !val.startsWith('https://')) {
+        val = 'https://' + val;
+      }
+      setStorage('tab_ai_url', val);
+      applyAiButton();
+      
+      showStatusMessage(dictionary.en.statusAi);
+    }
+
+    /* ========================================================
+       5. POČASIE (Open-Meteo)
+       ======================================================== */
+    const weatherTempEl = document.getElementById('weather-temp');
+    const weatherCityEl = document.getElementById('weather-city');
+    const weatherIconWrap = document.getElementById('weather-icon-wrap');
+
+    function getWeatherIcon(code, isDay = 1) {
+      if (code === 0) return isDay ? 'ph-sun' : 'ph-moon';
+      if (code >= 1 && code <= 3) return isDay ? 'ph-cloud-sun' : 'ph-cloud-moon';
+      if (code >= 45 && code <= 48) return 'ph-cloud-fog';
+      if (code >= 51 && code <= 67) return 'ph-cloud-rain';
+      if (code >= 71 && code <= 77) return 'ph-snowflake';
+      if (code >= 80 && code <= 82) return 'ph-cloud-shower';
+      if (code >= 85 && code <= 86) return 'ph-snowflake';
+      if (code >= 95) return 'ph-cloud-lightning';
+      return 'ph-cloud';
+    }
+
+    async function fetchWeather(cityName) {
+      weatherCityEl.textContent = cityName;
+      try {
+        const geoRes = await fetch(`https://geocoding-api.open-meteo.com/v1/search?name=${encodeURIComponent(cityName)}&count=1&language=en&format=json`);
+        const geoData = await geoRes.json();
+
+        if (!geoData.results || geoData.results.length === 0) {
+          throw new Error('City not found');
+        }
+
+        const location = geoData.results[0];
+        const lat = location.latitude;
+        const lon = location.longitude;
+        weatherCityEl.textContent = location.name;
+
+        const weatherRes = await fetch(`https://api.open-meteo.com/v1/forecast?latitude=${lat}&longitude=${lon}&current=temperature_2m,weather_code,is_day`);
+        const weatherData = await weatherRes.json();
+
+        const current = weatherData.current;
+        const temp = Math.round(current.temperature_2m);
+        const iconClass = getWeatherIcon(current.weather_code, current.is_day);
+
+        weatherTempEl.textContent = `${temp} °C`;
+        weatherIconWrap.innerHTML = `<i class="ph ${iconClass} text-2xl text-amber-300"></i>`;
+      } catch (err) {
+        weatherTempEl.textContent = `-- °C`;
+        weatherCityEl.textContent = cityName;
+        weatherIconWrap.innerHTML = `<i class="ph ph-sun text-2xl text-amber-300"></i>`;
+      }
+    }
+
+    function saveCitySetting() {
+      const input = document.getElementById('input-city');
+      const val = input.value.trim();
+      if (!val) return;
+      setStorage('tab_weather_city', val);
+      fetchWeather(val);
+      
+      showStatusMessage(dictionary.en.statusCity);
+    }
+
+    /* ========================================================
+       6. RÝCHLY PRÍSTUP (Skratky)
+       ======================================================== */
+    function renderShortcuts() {
+      const shortcuts = getStorage('tab_shortcuts', DEFAULT_SHORTCUTS);
+      const container = document.getElementById('shortcuts-grid');
+      const manageList = document.getElementById('shortcuts-manage-list');
+      const countEl = document.getElementById('shortcut-count');
+      const t = dictionary.en;
+
+      container.innerHTML = '';
+      manageList.innerHTML = '';
+      countEl.textContent = `${shortcuts.length}/8`;
+
+      shortcuts.forEach(sc => {
+        let hostname = '';
+        try { hostname = new URL(sc.url).hostname; } catch (e) { hostname = sc.url; }
+
+        const tile = document.createElement('a');
+        tile.href = sc.url;
+        tile.className = "glass-card group flex items-center space-x-2.5 px-3.5 py-2 rounded-2xl transition-all duration-300 hover:scale-105 active:scale-95 shadow-md";
+        tile.title = sc.title;
+
+        const iconUrl = `https://www.google.com/s2/favicons?sz=64&domain=${hostname}`;
+        tile.innerHTML = `
+          <img src="${iconUrl}" alt="" class="w-4 h-4 rounded-full opacity-80 group-hover:opacity-100 transition-opacity" onerror="this.src='https://placehold.co/32x32/1e293b/94a3b8?text=•'"/>
+          <span class="text-xs font-medium text-slate-100 group-hover:text-white transition-colors truncate max-w-[100px]">${sc.title}</span>
+        `;
+        container.appendChild(tile);
+      });
+
+      ensureEditControls();
+
+      if (shortcuts.length === 0) {
+        manageList.innerHTML = `<div class="text-xs text-slate-500 text-center py-2">${t.noSc}</div>`;
+      } else {
+        shortcuts.forEach(sc => {
+          const item = document.createElement('div');
+          item.className = "flex items-center justify-between bg-white/5 px-3 py-2 rounded-xl border border-white/5 text-xs";
+          item.innerHTML = `
+            <div class="flex items-center space-x-2 truncate pr-2">
+              <span class="font-semibold text-slate-200">${sc.title}</span>
+              <span class="text-[11px] text-slate-400 truncate max-w-[150px]">${sc.url}</span>
+            </div>
+            <button onclick="removeShortcut('${sc.id}')" class="text-rose-400 hover:text-rose-300 p-1 rounded-md transition-colors" title="Remove">
+              <i class="ph ph-trash text-sm"></i>
+            </button>
+          `;
+          manageList.appendChild(item);
+        });
+      }
+    }
+
+    function addShortcut() {
+      const titleInput = document.getElementById('input-sc-title');
+      const urlInput = document.getElementById('input-sc-url');
+      const title = titleInput.value.trim();
+      let url = urlInput.value.trim();
+
+      if (!title || !url) return;
+      if (!url.startsWith('http://') && !url.startsWith('https://')) url = 'https://' + url;
+
+      const shortcuts = getStorage('tab_shortcuts', DEFAULT_SHORTCUTS);
+      if (shortcuts.length >= 8) {
+        showStatusMessage('Maximum is 8 shortcuts.');
+        return;
+      }
+
+      shortcuts.push({ id: Date.now().toString(), title, url });
+      setStorage('tab_shortcuts', shortcuts);
+      titleInput.value = '';
+      urlInput.value = '';
+      renderShortcuts();
+    }
+
+    function removeShortcut(id) {
+      let shortcuts = getStorage('tab_shortcuts', DEFAULT_SHORTCUTS);
+      shortcuts = shortcuts.filter(sc => sc.id !== id);
+      setStorage('tab_shortcuts', shortcuts);
+      renderShortcuts();
+    }
+
+    /* ========================================================
+       7. OVLÁDANIE NASTAVENÍ (MODAL)
+       ======================================================== */
+    const modal = document.getElementById('settings-modal');
+    const modalContent = document.getElementById('settings-content');
+
+    function openSettingsModal(targetId = null) {
+      // Predvyplnenie všeobecných polí
+      document.getElementById('select-lang').value = 'en';
+      document.getElementById('select-se').value = getStorage('tab_se', 'google');
+      const bgType = getStorage('tab_bg_type', 'default');
+      document.getElementById('select-bg').value = bgType;
+      
+      if(bgType === 'file') {
+        document.getElementById('input-bg-file').classList.remove('hidden');
+      } else {
+        document.getElementById('input-bg-file').classList.add('hidden');
+      }
+
+      document.getElementById('input-city').value = getStorage('tab_weather_city', DEFAULT_CITY);
+      document.getElementById('input-ai-url').value = getStorage('tab_ai_url', DEFAULT_AI_URL);
+
+      modal.classList.remove('opacity-0', 'pointer-events-none');
+      modalContent.classList.remove('scale-95');
+      modalContent.classList.add('scale-100');
+
+      if (targetId) {
+        setTimeout(() => {
+          const el = document.getElementById(targetId);
+          if (el) el.scrollIntoView({ behavior: 'smooth' });
+        }, 150);
+      }
+    }
+
+    function closeSettingsModal() {
+      modal.classList.add('opacity-0', 'pointer-events-none');
+      modalContent.classList.add('scale-95');
+      modalContent.classList.remove('scale-100');
+      document.getElementById('weather-status-msg').textContent = '';
+    }
+
+    modal.addEventListener('click', (e) => {
+      if (e.target === modal) closeSettingsModal();
+    });
+
+    function showStatusMessage(msg) {
+      const el = document.getElementById('weather-status-msg');
+      el.textContent = msg;
+      el.classList.add('text-indigo-400');
+      setTimeout(() => el.textContent = '', 3000);
+    }
+
+    /* ========================================================
+       8. EDITOR MODE (Move, Resize, Shortcuts Orientation, Reset)
+       ======================================================== */
+    function handleWeatherClick() {
+      if (!isEditMode) openSettingsModal('weather-section');
+    }
+
+    function ensureEditControls() {
+      document.querySelectorAll('.editable-item').forEach(el => {
+        if (!el.querySelector('.edit-resize-handle')) {
+          const handle = document.createElement('div');
+          handle.className = 'edit-resize-handle edit-ui-control';
+          handle.title = 'Drag to resize';
+          handle.innerHTML = '<i class="ph ph-arrows-out-simple"></i>';
+          handle.addEventListener('pointerdown', (e) => startResize(e, el));
+          el.appendChild(handle);
+        }
+
+        if ((el.id === 'shortcuts-grid' || el.id === 'date-display') && !el.querySelector('.edit-orient-btn')) {
+          const orientBtn = document.createElement('button');
+          orientBtn.type = 'button';
+          orientBtn.className = 'edit-orient-btn edit-ui-control';
+          orientBtn.addEventListener('click', (e) => {
+            e.preventDefault();
+            e.stopPropagation();
+            if (el.id === 'shortcuts-grid') toggleShortcutsOrientation();
+            if (el.id === 'date-display') toggleDateOrientation();
+          });
+          el.appendChild(orientBtn);
+          updateOrientBtnLabel();
+        }
+      });
+    }
+
+    function updateOrientBtnLabel() {
+      const scBtn = document.querySelector('#shortcuts-grid .edit-orient-btn');
+      if (scBtn) {
+        scBtn.innerHTML = layoutState.shortcutsVertical
+          ? '<i class="ph ph-arrows-horizontal"></i><span>Horizontal</span>'
+          : '<i class="ph ph-arrows-vertical"></i><span>Vertical</span>';
+      }
+      const dateBtn = document.querySelector('#date-display .edit-orient-btn');
+      if (dateBtn) {
+        dateBtn.innerHTML = layoutState.dateVertical
+          ? '<i class="ph ph-arrows-horizontal"></i><span>Horizontal</span>'
+          : '<i class="ph ph-arrows-vertical"></i><span>Vertical</span>';
+      }
+    }
+
+    function toggleShortcutsOrientation() {
+      layoutState.shortcutsVertical = !layoutState.shortcutsVertical;
+      layoutModified = true;
+      setStorage('tab_layout', layoutState);
+      applyLayout();
+      updateOrientBtnLabel();
+    }
+
+    function toggleDateOrientation() {
+      layoutState.dateVertical = !layoutState.dateVertical;
+      layoutModified = true;
+      setStorage('tab_layout', layoutState);
+      updateTime();
+      applyLayout();
+      updateOrientBtnLabel();
+    }
+
+    function applyLayout() {
+      const scGrid = document.getElementById('shortcuts-grid');
+      if (layoutState.shortcutsVertical) {
+        scGrid.classList.remove('flex-wrap');
+        scGrid.classList.add('flex-col', 'items-stretch');
+      } else {
+        scGrid.classList.remove('flex-col', 'items-stretch');
+        scGrid.classList.add('flex-wrap');
+      }
+
+      document.querySelectorAll('.editable-item').forEach(el => {
+        const id = el.dataset.editId;
+        const item = layoutState.items && layoutState.items[id];
+        if (item) {
+          el.style.position = 'fixed';
+          el.style.left = `${item.x}%`;
+          el.style.top = `${item.y}%`;
+          el.style.margin = '0';
+          el.style.transformOrigin = 'top left';
+          el.style.transform = `scale(${item.scale || 1})`;
+          if (id === 'search' && item.widthPx) {
+            el.style.width = `${item.widthPx}px`;
+          } else if (id === 'shortcuts') {
+            el.style.width = layoutState.shortcutsVertical
+              ? 'max-content'
+              : (item.widthPx ? `${item.widthPx}px` : '');
+          }
+        } else {
+          el.style.position = '';
+          el.style.left = '';
+          el.style.top = '';
+          el.style.margin = '';
+          el.style.transformOrigin = '';
+          el.style.transform = '';
+          el.style.width = '';
+        }
+      });
+
+      updateOrientBtnLabel();
+    }
+
+    function snapshotMissingPositions() {
+      const vw = window.innerWidth || 1;
+      const vh = window.innerHeight || 1;
+      const snapshots = [];
+
+      document.querySelectorAll('.editable-item').forEach(el => {
+        const id = el.dataset.editId;
+        if (!layoutState.items[id]) {
+          const rect = el.getBoundingClientRect();
+          snapshots.push({
+            id,
+            x: +((rect.left / vw) * 100).toFixed(3),
+            y: +((rect.top / vh) * 100).toFixed(3),
+            scale: 1,
+            widthPx: (id === 'search' || id === 'shortcuts') ? Math.round(rect.width) : null
+          });
+        }
+      });
+
+      snapshots.forEach(s => {
+        layoutState.items[s.id] = {
+          x: s.x,
+          y: s.y,
+          scale: s.scale,
+          ...(s.widthPx ? { widthPx: s.widthPx } : {})
+        };
+      });
+    }
+
+    function enterEditorMode() {
+      closeSettingsModal();
+      isEditMode = true;
+      ensureEditControls();
+      snapshotMissingPositions();
+      applyLayout();
+
+      document.body.classList.add('edit-mode');
+      document.getElementById('open-settings-btn').classList.add('hidden');
+      document.getElementById('editor-banner').classList.remove('hidden');
+      document.getElementById('editor-controls').classList.remove('hidden');
+    }
+
+    function exitEditorMode() {
+      isEditMode = false;
+      document.body.classList.remove('edit-mode');
+      document.getElementById('editor-banner').classList.add('hidden');
+      document.getElementById('editor-controls').classList.add('hidden');
+      document.getElementById('open-settings-btn').classList.remove('hidden');
+
+      if (layoutModified) {
+        setStorage('tab_layout', layoutState);
+      } else {
+        layoutState = getStorage('tab_layout', { items: {}, shortcutsVertical: false, dateVertical: false });
+        updateTime();
+        applyLayout();
+      }
+    }
+
+    function resetLayout() {
+      localStorage.removeItem('tab_layout');
+      layoutState = { items: {}, shortcutsVertical: false, dateVertical: false };
+      layoutModified = false;
+      updateTime();
+      applyLayout();
+
+      if (isEditMode) {
+        requestAnimationFrame(() => {
+          snapshotMissingPositions();
+          applyLayout();
+        });
+      }
+    }
+
+    function startDrag(e, el) {
+      if (!isEditMode || e.target.closest('.edit-ui-control')) return;
+      e.preventDefault();
+
+      const id = el.dataset.editId;
+      const item = layoutState.items[id];
+      if (!item) return;
+
+      const startX = e.clientX;
+      const startY = e.clientY;
+      const vw = window.innerWidth || 1;
+      const vh = window.innerHeight || 1;
+      const startLeftPx = (item.x / 100) * vw;
+      const startTopPx = (item.y / 100) * vh;
+      const scale = item.scale || 1;
+      const scaledW = el.offsetWidth * scale;
+      const scaledH = el.offsetHeight * scale;
+      const snapThreshold = 12;
+      const guideX = document.getElementById('snap-guide-x');
+      const guideY = document.getElementById('snap-guide-y');
+
+      el.style.transition = 'none';
+
+      function onMove(ev) {
+        let nextLeft = Math.max(0, Math.min(vw - 32, startLeftPx + (ev.clientX - startX)));
+        let nextTop = Math.max(0, Math.min(vh - 32, startTopPx + (ev.clientY - startY)));
+
+        const elCenterX = nextLeft + scaledW / 2;
+        const elCenterY = nextTop + scaledH / 2;
+
+        if (Math.abs(elCenterX - vw / 2) <= snapThreshold) {
+          nextLeft = vw / 2 - scaledW / 2;
+          guideX.classList.add('active');
+        } else {
+          guideX.classList.remove('active');
+        }
+
+        if (Math.abs(elCenterY - vh / 2) <= snapThreshold) {
+          nextTop = vh / 2 - scaledH / 2;
+          guideY.classList.add('active');
+        } else {
+          guideY.classList.remove('active');
+        }
+
+        item.x = +((nextLeft / vw) * 100).toFixed(3);
+        item.y = +((nextTop / vh) * 100).toFixed(3);
+        el.style.left = `${item.x}%`;
+        el.style.top = `${item.y}%`;
+        layoutModified = true;
+      }
+
+      function onUp() {
+        el.style.transition = '';
+        guideX.classList.remove('active');
+        guideY.classList.remove('active');
+        window.removeEventListener('pointermove', onMove);
+        window.removeEventListener('pointerup', onUp);
+        window.removeEventListener('pointercancel', onUp);
+        if (layoutModified) setStorage('tab_layout', layoutState);
+      }
+
+      window.addEventListener('pointermove', onMove);
+      window.addEventListener('pointerup', onUp);
+      window.addEventListener('pointercancel', onUp);
+    }
+
+    function startResize(e, el) {
+      if (!isEditMode) return;
+      e.preventDefault();
+      e.stopPropagation();
+
+      const id = el.dataset.editId;
+      const item = layoutState.items[id];
+      if (!item) return;
+
+      const startX = e.clientX;
+      const startY = e.clientY;
+      const startScale = item.scale || 1;
+
+      el.style.transition = 'none';
+
+      function onMove(ev) {
+        const delta = ((ev.clientX - startX) + (ev.clientY - startY)) / 160;
+        item.scale = Math.max(0.5, Math.min(2.5, +(startScale + delta).toFixed(2)));
+        el.style.transform = `scale(${item.scale})`;
+        layoutModified = true;
+      }
+
+      function onUp() {
+        el.style.transition = '';
+        window.removeEventListener('pointermove', onMove);
+        window.removeEventListener('pointerup', onUp);
+        window.removeEventListener('pointercancel', onUp);
+        if (layoutModified) setStorage('tab_layout', layoutState);
+      }
+
+      window.addEventListener('pointermove', onMove);
+      window.addEventListener('pointerup', onUp);
+      window.addEventListener('pointercancel', onUp);
+    }
+
+    document.querySelectorAll('.editable-item').forEach(el => {
+      el.addEventListener('pointerdown', (e) => startDrag(e, el));
+    });
+
+    document.addEventListener('click', (e) => {
+      if (isEditMode && !e.target.closest('#editor-controls') && !e.target.closest('.edit-ui-control')) {
+        e.preventDefault();
+        e.stopPropagation();
+      }
+    }, true);
+
+    document.getElementById('search-form').addEventListener('submit', (e) => {
+      if (isEditMode) e.preventDefault();
+    });
+
+    /* ========================================================
+       9. INICIALIZÁCIA PRI ŠTARTE
+       ======================================================== */
+    window.addEventListener('DOMContentLoaded', () => {
+      applyLanguage();
+      applySearchEngine();
+      applyBackground();
+      applyAiButton();
+      renderShortcuts();
+      ensureEditControls();
+      applyLayout();
+      
+      const savedCity = getStorage('tab_weather_city', DEFAULT_CITY);
+      fetchWeather(savedCity);
+    });
+  </script>
+</body>
+</html>
